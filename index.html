@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小學科學互動實驗室：風是怎樣形成的？</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 繁體中文圓體/黑體以提升小學生閱讀體驗 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* 自訂按鈕按壓與漸變效果 */
+        .btn-touch {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+        }
+        .btn-touch:active {
+            transform: scale(0.95);
+        }
+        /* 畫布容器自適應 */
+        #simCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+        }
+        /* 呼吸燈動畫提示 */
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部標題列 -->
+    <header class="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white shadow-md px-4 py-3 md:px-6 md:py-3.5">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <!-- 風的 SVG 圖示 -->
+                    <svg class="w-7 h-7 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl md:text-2xl font-black tracking-wide">小學科學互動實驗室：風是怎樣形成的？</h1>
+                    <p class="text-xs sm:text-sm text-sky-100 hidden sm:block">觀察「空氣受熱膨脹上升、冷空氣橫向補充」的熱對流現象</p>
+                </div>
+            </div>
+
+            <!-- 顏色圖例與重置按鈕 -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div class="hidden xl:flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-xl backdrop-blur-sm text-xs font-bold">
+                    <div class="flex items-center gap-1">
+                        <span class="w-3 h-3 rounded-full bg-blue-500 border border-white inline-block"></span>
+                        <span>冷空氣</span>
+                    </div>
+                    <span class="text-white/60">→</span>
+                    <div class="flex items-center gap-1">
+                        <span class="w-3 h-3 rounded-full bg-purple-500 border border-white inline-block"></span>
+                        <span>溫空氣</span>
+                    </div>
+                    <span class="text-white/60">→</span>
+                    <div class="flex items-center gap-1">
+                        <span class="w-3 h-3 rounded-full bg-red-500 border border-white inline-block"></span>
+                        <span>熱空氣</span>
+                    </div>
+                </div>
+
+                <!-- 頁籤切換與教師設定按鈕 -->
+                <div class="flex items-center gap-1.5 bg-slate-900/25 p-1 rounded-xl backdrop-blur-sm">
+                    <button id="tabBtnLab" onclick="switchTab('lab')" class="btn-touch px-3 py-1.5 rounded-lg bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm flex items-center gap-1.5">
+                        <span>🔬</span>
+                        <span>互動實驗室</span>
+                    </button>
+                    <button id="tabBtnQuiz" onclick="switchTab('quiz')" class="btn-touch px-3 py-1.5 rounded-lg text-white hover:bg-white/15 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition">
+                        <span>📝</span>
+                        <span>課後小測驗 (10題)</span>
+                    </button>
+                    <button onclick="openTeacherModal()" title="教師 Google Sheet 設定" class="btn-touch px-2.5 py-1.5 rounded-lg text-sky-100 hover:bg-white/20 font-bold text-xs sm:text-sm flex items-center gap-1 transition">
+                        <span>⚙️</span>
+                        <span class="hidden sm:inline">教師設定</span>
+                        <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-300"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區：互動實驗室分頁 -->
+    <main id="labSection" class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-4 flex flex-col gap-3 md:gap-4">
+
+        <!-- 1. 即時觀察提示卡（動態步驟引導） -->
+        <section id="observationCard" class="bg-white border-l-8 border-amber-400 rounded-2xl shadow-sm p-3.5 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-300">
+            <div class="flex items-start gap-3">
+                <div id="obsIcon" class="text-2xl sm:text-3xl bg-amber-100 p-2 rounded-xl shrink-0">🔍</div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">科學小偵探觀察站</span>
+                        <h2 id="obsTitle" class="font-bold text-base sm:text-lg text-slate-800">目前空氣溫度平均，沒有風吹動</h2>
+                    </div>
+                    <p id="obsDesc" class="text-sm sm:text-base text-slate-600 mt-1 leading-relaxed">
+                        請點擊下方按鈕選擇「加熱左邊」或「加熱右邊」，看看藍色冷空氣受熱後會發生什麼變化！
+                    </p>
+                </div>
+            </div>
+            <!-- 風向即時狀態標籤 -->
+            <div class="shrink-0 self-end sm:self-center">
+                <span id="windBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                    🍃 風向：無風狀態
+                </span>
+            </div>
+        </section>
+
+        <!-- 2. 互動模擬畫布區 (核心視覺化) -->
+        <section class="relative w-full h-[360px] sm:h-[420px] md:h-[460px] bg-slate-900 rounded-2xl shadow-lg overflow-hidden border-2 border-slate-200">
+            <canvas id="simCanvas"></canvas>
+
+            <!-- 畫布頂部懸浮情境提示 -->
+            <div class="absolute top-3 left-3 right-3 flex justify-between items-start pointer-events-none">
+                <!-- 左區溫度計卡片 -->
+                <div class="bg-white/90 backdrop-blur-md rounded-xl px-3 py-2 shadow-md border border-slate-200/80 flex items-center gap-2.5">
+                    <div class="relative w-4 h-10 bg-slate-200 rounded-full overflow-hidden border border-slate-300 flex flex-col justify-end p-0.5">
+                        <div id="tempBarLeft" class="w-full bg-blue-500 rounded-full transition-all duration-300" style="height: 30%;"></div>
+                    </div>
+                    <div>
+                        <div id="zoneLeftName" class="text-xs font-bold text-slate-500">左邊區域 (A)</div>
+                        <div id="tempTextLeft" class="text-lg sm:text-xl font-black text-blue-600 leading-tight">20°C</div>
+                        <div id="pressureLeft" class="text-[11px] font-bold text-slate-500 hidden">氣壓正常</div>
+                    </div>
+                </div>
+
+                <!-- 中間互動提示：可直接點擊畫布左右加熱 -->
+                <div class="hidden md:flex items-center gap-1.5 bg-slate-900/60 text-white/95 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm">
+                    <span>💡 小提示：你也可以直接點擊畫面「左半邊」或「右半邊」來加熱喔！</span>
+                </div>
+
+                <!-- 右區溫度計卡片 -->
+                <div class="bg-white/90 backdrop-blur-md rounded-xl px-3 py-2 shadow-md border border-slate-200/80 flex items-center gap-2.5">
+                    <div class="text-right">
+                        <div id="zoneRightName" class="text-xs font-bold text-slate-500">右邊區域 (B)</div>
+                        <div id="tempTextRight" class="text-lg sm:text-xl font-black text-blue-600 leading-tight">20°C</div>
+                        <div id="pressureRight" class="text-[11px] font-bold text-slate-500 hidden">氣壓正常</div>
+                    </div>
+                    <div class="relative w-4 h-10 bg-slate-200 rounded-full overflow-hidden border border-slate-300 flex flex-col justify-end p-0.5">
+                        <div id="tempBarRight" class="w-full bg-blue-500 rounded-full transition-all duration-300" style="height: 30%;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 教師與學生控制面板 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4">
+
+            <!-- 卡片 A：實驗情境切換 -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                <div class="text-sm font-black text-slate-700 mb-2.5 flex items-center gap-1.5">
+                    <span class="text-lg">🌍</span> 第一步：選擇實驗情境
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btnModeLab" onclick="setScenario('lab')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-xs sm:text-sm shadow-sm">
+                        <span class="text-xl mb-1">🧪</span>
+                        <span>對流實驗箱</span>
+                    </button>
+                    <button id="btnModeDay" onclick="setScenario('day')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-700 font-bold text-xs sm:text-sm">
+                        <span class="text-xl mb-1">☀️</span>
+                        <span>海邊白天</span>
+                    </button>
+                    <button id="btnModeNight" onclick="setScenario('night')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-700 font-bold text-xs sm:text-sm">
+                        <span class="text-xl mb-1">🌙</span>
+                        <span>海邊夜晚</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 卡片 B：加熱位置與火力控制 -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2.5">
+                    <div class="text-sm font-black text-slate-700 flex items-center gap-1.5">
+                        <span class="text-lg">🔥</span> 第二步：選擇加熱位置與火力
+                    </div>
+                    <!-- 火力調節 -->
+                    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-bold">
+                        <button id="btnPowerLow" onclick="setHeatPower(1)" class="px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition">小火</button>
+                        <button id="btnPowerHigh" onclick="setHeatPower(2)" class="px-2.5 py-1 rounded-md bg-orange-500 text-white shadow-sm transition">大火</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btnHeatLeft" onclick="setHeatTarget('left')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-red-50 text-slate-700 font-bold text-xs sm:text-sm">
+                        <span class="text-xl mb-1">⬅️🔥</span>
+                        <span id="labelHeatLeft">加熱左邊</span>
+                    </button>
+                    <button id="btnHeatNone" onclick="setHeatTarget('none')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-600 bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm shadow-sm">
+                        <span class="text-xl mb-1">❄️</span>
+                        <span>停止加熱</span>
+                    </button>
+                    <button id="btnHeatRight" onclick="setHeatTarget('right')" class="btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-red-50 text-slate-700 font-bold text-xs sm:text-sm">
+                        <span class="text-xl mb-1">🔥➡️</span>
+                        <span id="labelHeatRight">加熱右邊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 卡片 C：教學顯示輔助選項 -->
+            <div class="lg:col-span-3 bg-white rounded-2xl p-3.5 md:p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                <div class="text-sm font-black text-slate-700 mb-2.5 flex items-center gap-1.5">
+                    <span class="text-lg">🎓</span> 課堂輔助顯示
+                </div>
+                <div class="flex flex-col gap-2">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnToggleArrows" onclick="toggleArrows()" class="btn-touch py-2 px-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1">
+                            <span>➡️</span> 氣流箭頭：開
+                        </button>
+                        <button id="btnToggleLabels" onclick="toggleLabels()" class="btn-touch py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1">
+                            <span>🏷️</span> 氣壓標籤：關
+                        </button>
+                    </div>
+                    <button onclick="resetExperiment()" class="btn-touch w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm">
+                        <span>🔄</span> 重置實驗（恢復冷空氣）
+                    </button>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 主內容區：課後小測驗分頁 -->
+    <section id="quizSection" class="hidden flex-1 max-w-4xl w-full mx-auto p-3 md:p-6 flex flex-col gap-4">
+        
+        <!-- 階段 1：學生登入卡片 -->
+        <div id="quizLoginCard" class="bg-white rounded-3xl shadow-lg border border-slate-200 p-6 sm:p-8 my-auto">
+            <div class="text-center max-w-lg mx-auto">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-600 text-3xl mb-4 shadow-inner">
+                    📝
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-800">風的形成：課後科學小測驗</h2>
+                <p class="text-slate-600 mt-2 text-sm sm:text-base">
+                    共 <span class="font-bold text-indigo-600">10 題</span> 選擇題（由易到難，每題 10 分，滿分 100 分）。完成後系統會自動批改並將成績傳送給老師！
+                </p>
+
+                <!-- 雲端連線狀態提示 -->
+                <div id="loginApiBadge" class="mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    <span>⚠️ 尚未連結教師 Google Sheet（目前為本地練習模式）</span>
+                </div>
+            </div>
+
+            <form id="studentLoginForm" onsubmit="startQuiz(event)" class="max-w-md mx-auto mt-6 space-y-4">
+                <div>
+                    <label for="inputClass" class="block text-sm font-black text-slate-700 mb-1.5">1. 請輸入你的「班級」</label>
+                    <input type="text" id="inputClass" required placeholder="例如：5A 或 五年甲班"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-base font-bold text-slate-800 bg-slate-50 focus:bg-white transition">
+                </div>
+                <div>
+                    <label for="inputSeat" class="block text-sm font-black text-slate-700 mb-1.5">2. 請輸入你的「學號 / 座號」</label>
+                    <input type="text" id="inputSeat" required placeholder="例如：01 或 15"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-base font-bold text-slate-800 bg-slate-50 focus:bg-white transition">
+                </div>
+                <div id="loginErrorMsg" class="hidden text-sm font-bold text-red-600 bg-red-50 px-3 py-2 rounded-xl border border-red-200">
+                    請完整填寫班級與學號喔！
+                </div>
+                <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                    <button type="button" onclick="switchTab('lab')" class="btn-touch flex-1 py-3 px-4 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-base">
+                        ← 回去再做一次實驗
+                    </button>
+                    <button type="submit" class="btn-touch flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-black text-base shadow-md">
+                        開始測驗 🚀
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 階段 2：作答進行中介面 -->
+        <div id="quizPlayCard" class="hidden bg-white rounded-3xl shadow-lg border border-slate-200 p-5 sm:p-7 flex flex-col gap-5">
+            <!-- 頂部學生資訊與進度條 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2 text-sm font-bold text-slate-600">
+                    <span class="bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-lg">班級：<span id="displayClass">5A</span></span>
+                    <span class="bg-sky-100 text-sky-800 px-2.5 py-1 rounded-lg">學號：<span id="displaySeat">01</span></span>
+                </div>
+                <div class="text-sm font-black text-slate-700">
+                    已完成：<span id="answeredCountText" class="text-indigo-600">0</span> / 10 題
+                </div>
+            </div>
+
+            <!-- 10 題題號快速導覽列 -->
+            <div id="questionNavPills" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                <!-- 由 JS 動態產生 1~10 題號按鈕 -->
+            </div>
+
+            <!-- 當前題目區 -->
+            <div class="bg-slate-50 rounded-2xl p-4 sm:p-6 border border-slate-200/80">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span id="qNumberBadge" class="text-sm font-black text-indigo-700 bg-indigo-100 px-3 py-1 rounded-full">第 1 題 / 共 10 題</span>
+                    <span id="qDifficultyBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">⭐ 基礎觀察題</span>
+                </div>
+                <h3 id="qTitleText" class="text-lg sm:text-xl font-black text-slate-800 leading-relaxed">
+                    題目載入中...
+                </h3>
+
+                <!-- 四選一選項容器 -->
+                <div id="qOptionsContainer" class="mt-4 grid grid-cols-1 gap-3">
+                    <!-- 由 JS 動態產生選項 -->
+                </div>
+            </div>
+
+            <!-- 未作答提醒訊息框 -->
+            <div id="quizWarningBox" class="hidden bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-xl text-sm font-bold flex items-center justify-between">
+                <span id="quizWarningText">還有題目沒有作答喔！</span>
+                <button onclick="jumpToFirstUnanswered()" class="underline text-amber-800 hover:text-amber-950 ml-2 shrink-0">跳到未作答題目 →</button>
+            </div>
+
+            <!-- 底部上一題 / 下一題 / 交卷按鈕 -->
+            <div class="flex items-center justify-between gap-3 pt-2">
+                <button id="btnPrevQ" onclick="prevQuestion()" class="btn-touch px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base disabled:opacity-40">
+                    ← 上一題
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btnNextQ" onclick="nextQuestion()" class="btn-touch px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base shadow-sm">
+                        下一題 →
+                    </button>
+                    <button id="btnSubmitQuiz" onclick="submitQuiz()" class="btn-touch hidden px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-sm sm:text-base shadow-md">
+                        ✅ 交卷並上傳成績
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 階段 3：成績單與逐題解析檢討 -->
+        <div id="quizResultCard" class="hidden flex flex-col gap-4">
+            <!-- 總分與上傳狀態卡 -->
+            <div class="bg-white rounded-3xl shadow-lg border border-slate-200 p-6 sm:p-8 text-center">
+                <div id="resultTrophy" class="text-5xl mb-2">🏆</div>
+                <div class="text-sm font-bold text-slate-500">
+                    班級：<span id="resClass" class="text-slate-800"></span> ｜ 學號：<span id="resSeat" class="text-slate-800"></span>
+                </div>
+                <div class="mt-3 flex items-baseline justify-center gap-2">
+                    <span class="text-5xl sm:text-6xl font-black text-indigo-600" id="resScore">100</span>
+                    <span class="text-xl font-bold text-slate-500">分</span>
+                </div>
+                <p id="resComment" class="mt-2 text-base sm:text-lg font-bold text-slate-700">太厲害了！你完全掌握了風形成的科學原理！</p>
+
+                <!-- Google Sheet 上傳狀態通知區塊 -->
+                <div id="uploadStatusBox" class="mt-5 max-w-xl mx-auto p-3.5 rounded-2xl border text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-2 bg-sky-50 border-sky-200 text-sky-800">
+                    <span id="uploadStatusText">⏳ 正在將成績傳送至老師的 Google Sheet...</span>
+                </div>
+
+                <!-- 操作按鈕列 -->
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <button onclick="downloadCSVResult()" class="btn-touch px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center gap-1.5">
+                        <span>📥</span> 下載成績單 (CSV)
+                    </button>
+                    <button onclick="retryQuiz()" class="btn-touch px-4 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center gap-1.5">
+                        <span>🔄</span> 重新測驗
+                    </button>
+                    <button onclick="switchTab('lab')" class="btn-touch px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center gap-1.5">
+                        <span>🔬</span> 返回互動實驗室
+                    </button>
+                </div>
+            </div>
+
+            <!-- 逐題解析檢討清單 -->
+            <div class="bg-white rounded-3xl shadow-md border border-slate-200 p-5 sm:p-7">
+                <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                    <span>📖</span> 逐題科學觀念解析與檢討
+                </h3>
+                <div id="reviewListContainer" class="space-y-4">
+                    <!-- 由 JS 動態產生 10 題檢討卡片 -->
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- 教師設定彈窗 (Google Apps Script 連結與一鍵複製程式碼) -->
+    <div id="teacherModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚙️</span>
+                    <h3 class="text-lg sm:text-xl font-black text-slate-800">教師設定：連結 Google Sheet 自動收成績</h3>
+                </div>
+                <button onclick="closeTeacherModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black flex items-center justify-center">✕</button>
+            </div>
+
+            <div class="mt-4 space-y-4 text-sm text-slate-600">
+                <!-- 輸入 GAS URL -->
+                <div>
+                    <label for="gasUrlInput" class="block font-black text-slate-800 mb-1">貼上 Google Apps Script 網頁應用程式網址 (Web App URL)：</label>
+                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                        class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm font-mono text-slate-800">
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button onclick="saveGasUrl()" class="btn-touch px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm">
+                            💾 儲存設定
+                        </button>
+                        <button onclick="copyShareLink()" class="btn-touch px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm">
+                            🔗 複製「免設定學生專用網址」
+                        </button>
+                        <button onclick="clearGasUrl()" class="btn-touch px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm">
+                            清除網址
+                        </button>
+                    </div>
+                    <p id="teacherModalToast" class="hidden mt-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200"></p>
+                </div>
+
+                <!-- 4 步驟教學 -->
+                <div class="bg-sky-50/80 rounded-2xl p-4 border border-sky-100 space-y-2">
+                    <div class="font-black text-sky-900">📋 老師 4 步驟快速建立雲端成績單：</div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs sm:text-sm text-slate-700">
+                        <li>新增一個 <strong>Google 試算表 (Google Sheet)</strong>，點擊上方選單「擴充功能」➔「Apps Script」。</li>
+                        <li>刪除原本程式碼，貼上下方的接收程式碼並按儲存（💾）。</li>
+                        <li>點擊右上角「部署」➔「新增部署」，類型選「網頁應用程式」，執行身分選「我」，誰可以存取選「<strong>所有人</strong>」。</li>
+                        <li>複製產生的 <code class="bg-white px-1 rounded border">/exec</code> 網址貼到上方儲存，再按「<strong>複製免設定學生專用網址</strong>」傳給學生即可！</li>
+                    </ol>
+                </div>
+
+                <!-- Google Apps Script 程式碼區塊 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-black text-slate-800 text-xs sm:text-sm">Google Apps Script 接收程式碼：</span>
+                        <button onclick="copyGasCode()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">
+                            📋 一鍵複製程式碼
+                        </button>
+                    </div>
+                    <textarea id="gasCodeBlock" readonly rows="8" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["提交時間", "班級", "學號", "總分", "答對題數", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10"]);
+  }
+  var data = JSON.parse(e.postData.contents);
+  var row = [
+    new Date().toLocaleString("zh-TW", {timeZone: "Asia/Taipei"}),
+    data.studentClass,
+    data.studentSeat,
+    data.score,
+    data.correctCount + " / 10"
+  ].concat(data.answersSummary || []);
+  sheet.appendRow(row);
+  return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 小學科學互動實驗室：風是怎樣形成的？
+         * 核心物理模擬與 Canvas 繪圖引擎
+         */
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 實驗狀態管理
+        const state = {
+            scenario: 'lab',      // 'lab' (實驗箱), 'day' (海邊白天), 'night' (海邊夜晚)
+            heatTarget: 'none',   // 'none', 'left', 'right'
+            heatPower: 2,         // 1 (小火), 2 (大火)
+            showArrows: true,     // 是否顯示對流方向大箭頭
+            showLabels: false,    // 是否顯示進階知識標籤（高低氣壓/熱脹冷縮）
+            leftTemp: 20.0,       // 左區即時溫度 (°C)
+            rightTemp: 20.0,      // 右區即時溫度 (°C)
+            windVelocity: 0,      // 底部水平風速 (-1 向左吹, +1 向右吹)
+            windmillAngle: 0,     // 小風車扇葉旋轉角度
+            time: 0               // 動畫時間累計
+        };
+
+        // 粒子與煙霧陣列
+        let particles = [];
+        let smokeParticles = [];
+        const PARTICLE_COUNT = 160; // 空氣粒子數量，兼顧視覺清晰與流暢度
+
+        // 顏色插值輔助函數：冷(藍色 #3B82F6) -> 溫(紫色 #9333EA) -> 熱(紅色 #EF4444)
+        function getAirColor(tempNorm, alpha = 1) {
+            // tempNorm 範圍 0.0 (冷) 到 1.0 (熱)
+            const t = Math.max(0, Math.min(1, tempNorm));
+            let r, g, b;
+            if (t < 0.5) {
+                // 0.0 -> 0.5: 藍色 (59, 130, 246) 漸變到 紫紅色 (168, 85, 247)
+                const k = t * 2;
+                r = Math.round(59 + (168 - 59) * k);
+                g = Math.round(130 + (85 - 130) * k);
+                b = Math.round(246 + (247 - 246) * k);
+            } else {
+                // 0.5 -> 1.0: 紫紅色 (168, 85, 247) 漸變到 鮮紅色 (239, 68, 68)
+                const k = (t - 0.5) * 2;
+                r = Math.round(168 + (239 - 168) * k);
+                g = Math.round(85 + (68 - 85) * k);
+                b = Math.round(247 + (68 - 247) * k);
+            }
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // 空氣粒子類別
+        class AirParticle {
+            constructor(w, h) {
+                this.reset(w, h, true);
+            }
+
+            reset(w, h, randomPos = false) {
+                const marginX = w * 0.08;
+                const topY = h * 0.18;
+                const bottomY = h * 0.78;
+
+                this.x = randomPos ? marginX + Math.random() * (w - marginX * 2) : w * 0.5;
+                this.y = randomPos ? topY + Math.random() * (bottomY - topY) : (topY + bottomY) * 0.5;
+                this.temp = 0.05; // 0 = 冷空氣 (20°C), 1 = 極熱空氣 (50°C)
+                this.vx = (Math.random() - 0.5) * 0.6;
+                this.vy = (Math.random() - 0.5) * 0.6;
+                this.history = []; // 用於繪製微弱氣流尾跡
+                this.phase = Math.random() * Math.PI * 2;
+            }
+
+            update(w, h, dt) {
+                const leftBound = w * 0.08;
+                const rightBound = w * 0.92;
+                const topBound = h * 0.17;
+                const bottomBound = h * 0.77;
+                const midX = w * 0.5;
+                const midY = (topBound + bottomBound) * 0.5;
+
+                // 紀錄歷史軌跡（最多 5 個點）
+                this.history.push({ x: this.x, y: this.y });
+                if (this.history.length > 5) {
+                    this.history.shift();
+                }
+
+                // 1. 判斷粒子是否位於加熱區域（底部靠近熱源處）
+                const nearBottom = this.y > h * 0.58;
+                const inLeftZone = this.x < w * 0.42;
+                const inRightZone = this.x > w * 0.58;
+
+                const powerFactor = state.heatPower === 2 ? 1.0 : 0.55;
+                let beingHeated = false;
+
+                if (state.heatTarget === 'left' && inLeftZone && nearBottom) {
+                    // 越靠近底部熱源升溫越快
+                    const heatIntensity = ((this.y - h * 0.58) / (bottomBound - h * 0.58)) * powerFactor;
+                    this.temp = Math.min(1.0, this.temp + 0.028 * Math.max(0.2, heatIntensity));
+                    beingHeated = true;
+                } else if (state.heatTarget === 'right' && inRightZone && nearBottom) {
+                    const heatIntensity = ((this.y - h * 0.58) / (bottomBound - h * 0.58)) * powerFactor;
+                    this.temp = Math.min(1.0, this.temp + 0.028 * Math.max(0.2, heatIntensity));
+                    beingHeated = true;
+                }
+
+                // 2. 高空冷卻與自然散熱機制
+                if (!beingHeated) {
+                    if (this.y < h * 0.34) {
+                        // 上升到高空後遇冷，逐漸由紅變藍
+                        this.temp = Math.max(0.0, this.temp - 0.011);
+                    } else {
+                        // 一般區域緩慢散熱
+                        const coolRate = state.heatTarget === 'none' ? 0.012 : 0.004;
+                        this.temp = Math.max(0.0, this.temp - coolRate);
+                    }
+                }
+
+                // 3. 熱脹冷縮與浮力/重力（熱空氣上升、冷空氣下沉）
+                // temp > 0.45 產生向上浮力；temp < 0.35 產生向下重力
+                const buoyancy = (this.temp - 0.38) * 3.4;
+                this.vy -= buoyancy * 0.08;
+
+                // 4. 水平對流循環力場（形成完整的閉合對流環）
+                const windStrength = Math.abs(state.windVelocity);
+                if (windStrength > 0.05) {
+                    if (state.heatTarget === 'left') {
+                        if (this.y > midY) {
+                            // 底部：冷空氣從右向左補充流向加熱區（形成風！）
+                            this.vx -= 0.14 * windStrength;
+                        } else {
+                            // 頂部：上升後的熱空氣向右擴散
+                            this.vx += 0.14 * windStrength;
+                        }
+                    } else if (state.heatTarget === 'right') {
+                        if (this.y > midY) {
+                            // 底部：冷空氣從左向右補充流向加熱區（形成風！）
+                            this.vx += 0.14 * windStrength;
+                        } else {
+                            // 頂部：上升後的熱空氣向左擴散
+                            this.vx -= 0.14 * windStrength;
+                        }
+                    }
+                }
+
+                // 5. 加入空氣分子微幅布朗運動（溫度越高，分子熱運動越活躍）
+                const agitation = 0.08 + this.temp * 0.22;
+                this.vx += (Math.random() - 0.5) * agitation;
+                this.vy += (Math.random() - 0.5) * agitation;
+
+                // 速度阻尼，避免無限加速
+                this.vx *= 0.92;
+                this.vy *= 0.92;
+
+                // 更新位置
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 6. 邊界平滑反彈與導流（在角落引導粒子順利轉彎）
+                if (this.x < leftBound) {
+                    this.x = leftBound;
+                    this.vx = Math.abs(this.vx) * 0.5;
+                } else if (this.x > rightBound) {
+                    this.x = rightBound;
+                    this.vx = -Math.abs(this.vx) * 0.5;
+                }
+
+                if (this.y < topBound) {
+                    this.y = topBound;
+                    this.vy = Math.abs(this.vy) * 0.3;
+                } else if (this.y > bottomBound) {
+                    this.y = bottomBound;
+                    this.vy = -Math.abs(this.vy) * 0.3;
+                }
+            }
+
+            draw(ctx) {
+                // 熱脹冷縮視覺效果：冷空氣半徑 4.5px，熱空氣膨脹至 8.2px
+                const radius = 4.5 + this.temp * 3.8;
+                const mainColor = getAirColor(this.temp, 0.95);
+                const trailColor = getAirColor(this.temp, 0.25);
+
+                // 繪製微弱氣流尾跡
+                if (this.history.length > 1 && (Math.abs(this.vx) + Math.abs(this.vy) > 0.6)) {
+                    ctx.beginPath();
+                    ctx.moveTo(this.history[0].x, this.history[0].y);
+                    for (let i = 1; i < this.history.length; i++) {
+                        ctx.lineTo(this.history[i].x, this.history[i].y);
+                    }
+                    ctx.strokeStyle = trailColor;
+                    ctx.lineWidth = radius * 0.8;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+
+                // 如果是熱空氣，繪製淡淡的膨脹光暈
+                if (this.temp > 0.55) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, radius * 1.45, 0, Math.PI * 2);
+                    ctx.fillStyle = getAirColor(this.temp, 0.2);
+                    ctx.fill();
+                }
+
+                // 繪製粒子主體
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = mainColor;
+                ctx.fill();
+
+                // 加上高光點增加立體球體質感
+                ctx.beginPath();
+                ctx.arc(this.x - radius * 0.3, this.y - radius * 0.3, radius * 0.28, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.fill();
+            }
+        }
+
+        // 初始化畫布尺寸與粒子
+        function initSimulation() {
+            resizeCanvas();
+            particles = [];
+            const w = canvas.logicalWidth || canvas.width;
+            const h = canvas.logicalHeight || canvas.height;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                particles.push(new AirParticle(w, h));
+            }
+            updateUI();
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            // 設定高解析度 DPR 支援清晰顯示
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            canvas.logicalWidth = rect.width;
+            canvas.logicalHeight = rect.height;
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+        });
+
+        // 支援直接點擊畫布左半邊或右半邊切換加熱
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            if (clickX < rect.width * 0.45) {
+                setHeatTarget(state.heatTarget === 'left' ? 'none' : 'left');
+            } else if (clickX > rect.width * 0.55) {
+                setHeatTarget(state.heatTarget === 'right' ? 'none' : 'right');
+            }
+        });
+
+        // 切換實驗情境：對流實驗箱 / 海邊白天 / 海邊夜晚
+        function setScenario(mode) {
+            state.scenario = mode;
+            if (mode === 'day') {
+                // 白天：太陽曬熱陸地（左邊陸地升溫快 -> 海風從右邊海洋吹向左邊陸地）
+                state.heatTarget = 'left';
+                state.heatPower = 2;
+            } else if (mode === 'night') {
+                // 夜晚：陸地散熱快變冷，海水保溫較暖（右邊海洋較熱 -> 陸風從左邊陸地吹向右邊海洋）
+                state.heatTarget = 'right';
+                state.heatPower = 1;
+            }
+            updateUI();
+        }
+
+        // 設定加熱位置
+        function setHeatTarget(target) {
+            state.heatTarget = target;
+            updateUI();
+        }
+
+        // 設定火力大小
+        function setHeatPower(power) {
+            state.heatPower = power;
+            if (state.heatTarget === 'none') {
+                state.heatTarget = 'left';
+            }
+            updateUI();
+        }
+
+        // 切換氣流大箭頭顯示
+        function toggleArrows() {
+            state.showArrows = !state.showArrows;
+            updateUI();
+        }
+
+        // 切換知識標籤（高低氣壓）顯示
+        function toggleLabels() {
+            state.showLabels = !state.showLabels;
+            updateUI();
+        }
+
+        // 重置實驗
+        function resetExperiment() {
+            state.heatTarget = 'none';
+            state.leftTemp = 20.0;
+            state.rightTemp = 20.0;
+            state.windVelocity = 0;
+            smokeParticles = [];
+            const w = canvas.logicalWidth || canvas.width;
+            const h = canvas.logicalHeight || canvas.height;
+            particles.forEach(p => p.reset(w, h, true));
+            updateUI();
+        }
+
+        // 更新按鈕樣式與教學解說卡片
+        function updateUI() {
+            // 1. 更新情境按鈕樣式
+            const modes = { lab: 'btnModeLab', day: 'btnModeDay', night: 'btnModeNight' };
+            Object.keys(modes).forEach(m => {
+                const btn = document.getElementById(modes[m]);
+                if (state.scenario === m) {
+                    btn.className = 'btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-xs sm:text-sm shadow-sm';
+                } else {
+                    btn.className = 'btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm';
+                }
+            });
+
+            // 2. 更新區域名稱與加熱按鈕文字
+            const zLeft = document.getElementById('zoneLeftName');
+            const zRight = document.getElementById('zoneRightName');
+            const lHeatLeft = document.getElementById('labelHeatLeft');
+            const lHeatRight = document.getElementById('labelHeatRight');
+
+            if (state.scenario === 'lab') {
+                zLeft.textContent = '左邊區域 (酒精燈A)';
+                zRight.textContent = '右邊區域 (酒精燈B)';
+                lHeatLeft.textContent = '加熱左邊';
+                lHeatRight.textContent = '加熱右邊';
+            } else {
+                zLeft.textContent = '左邊：陸地 (沙石)';
+                zRight.textContent = '右邊：海洋 (海水)';
+                lHeatLeft.textContent = '加熱陸地 (白天)';
+                lHeatRight.textContent = '海水較暖 (夜晚)';
+            }
+
+            // 3. 更新加熱位置按鈕樣式
+            const targets = { left: 'btnHeatLeft', none: 'btnHeatNone', right: 'btnHeatRight' };
+            Object.keys(targets).forEach(t => {
+                const btn = document.getElementById(targets[t]);
+                if (state.heatTarget === t) {
+                    if (t === 'none') {
+                        btn.className = 'btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-600 bg-slate-200 text-slate-900 font-bold text-xs sm:text-sm shadow-sm';
+                    } else {
+                        btn.className = 'btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-red-700 font-bold text-xs sm:text-sm shadow-sm';
+                    }
+                } else {
+                    btn.className = 'btn-touch flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm';
+                }
+            });
+
+            // 4. 更新火力大小按鈕
+            const btnLow = document.getElementById('btnPowerLow');
+            const btnHigh = document.getElementById('btnPowerHigh');
+            if (state.heatPower === 1) {
+                btnLow.className = 'px-2.5 py-1 rounded-md bg-amber-500 text-white shadow-sm transition';
+                btnHigh.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition';
+            } else {
+                btnLow.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition';
+                btnHigh.className = 'px-2.5 py-1 rounded-md bg-orange-600 text-white shadow-sm transition';
+            }
+
+            // 5. 更新輔助開關按鈕
+            const btnArrows = document.getElementById('btnToggleArrows');
+            btnArrows.innerHTML = state.showArrows ? '<span>➡️</span> 氣流箭頭：開' : '<span>➡️</span> 氣流箭頭：關';
+            btnArrows.className = state.showArrows
+                ? 'btn-touch py-2 px-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1'
+                : 'btn-touch py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1';
+
+            const btnLabels = document.getElementById('btnToggleLabels');
+            btnLabels.innerHTML = state.showLabels ? '<span>🏷️</span> 氣壓標籤：開' : '<span>🏷️</span> 氣壓標籤：關';
+            btnLabels.className = state.showLabels
+                ? 'btn-touch py-2 px-2.5 rounded-xl border-2 border-purple-500 bg-purple-50 text-purple-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1'
+                : 'btn-touch py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1';
+
+            document.getElementById('pressureLeft').classList.toggle('hidden', !state.showLabels);
+            document.getElementById('pressureRight').classList.toggle('hidden', !state.showLabels);
+
+            // 6. 更新即時觀察提示卡（動態步驟引導）
+            updateObservationCard();
+        }
+
+        function updateObservationCard() {
+            const card = document.getElementById('observationCard');
+            const icon = document.getElementById('obsIcon');
+            const title = document.getElementById('obsTitle');
+            const desc = document.getElementById('obsDesc');
+            const windBadge = document.getElementById('windBadge');
+
+            if (state.heatTarget === 'none') {
+                card.className = 'bg-white border-l-8 border-blue-400 rounded-2xl shadow-sm p-3.5 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-300';
+                icon.textContent = '❄️';
+                icon.className = 'text-2xl sm:text-3xl bg-blue-100 p-2 rounded-xl shrink-0';
+                title.textContent = '沒有加熱：左右溫度相同，空氣保持平靜';
+                desc.textContent = '目前空氣都是涼涼的藍色，沒有受熱上升的氣流，所以中間的小風車不會轉動。試試看點選「加熱左邊」或「加熱右邊」！';
+                windBadge.textContent = '🍃 風向：無風狀態';
+                windBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 border border-slate-200';
+            } else if (state.heatTarget === 'left') {
+                card.className = 'bg-white border-l-8 border-red-500 rounded-2xl shadow-sm p-3.5 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-300';
+                icon.textContent = state.scenario === 'day' ? '🏖️' : '🔥';
+                icon.className = 'text-2xl sm:text-3xl bg-red-100 p-2 rounded-xl shrink-0';
+
+                if (state.scenario === 'day') {
+                    title.textContent = '海邊的白天：太陽曬熱陸地 ➔ 吹起「海風」！';
+                    desc.innerHTML = '1️⃣ 陸地吸熱快，空氣由<span class="text-blue-600 font-bold">藍</span>變<span class="text-red-600 font-bold">紅</span>膨脹上升 ➔ 2️⃣ 海面上較冷的<span class="text-blue-600 font-bold">藍色空氣</span>橫向吹向陸地補充 ➔ 3️⃣ 形成從海洋吹向陸地的「海風」！';
+                    windBadge.textContent = '💨 風向：由右向左吹（海風 ⬅️）';
+                } else {
+                    title.textContent = '加熱左邊：熱空氣上升，冷空氣從右邊吹過來補充！';
+                    desc.innerHTML = '1️⃣ 左邊空氣受熱膨脹，由<span class="text-blue-600 font-bold">藍</span>變<span class="text-red-600 font-bold">紅</span>並向上升 ➔ 2️⃣ 右邊的<span class="text-blue-600 font-bold">藍色冷空氣</span>橫向流向左邊填補空間 ➔ 3️⃣ 空氣流動就形成了風！';
+                    windBadge.textContent = '💨 風向：從冷區吹向熱區（右 ➔ 左）';
+                }
+                windBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-red-50 text-red-700 border border-red-200 animate-pulse-soft';
+            } else if (state.heatTarget === 'right') {
+                card.className = 'bg-white border-l-8 border-orange-500 rounded-2xl shadow-sm p-3.5 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-300';
+                icon.textContent = state.scenario === 'night' ? '🌊' : '🔥';
+                icon.className = 'text-2xl sm:text-3xl bg-orange-100 p-2 rounded-xl shrink-0';
+
+                if (state.scenario === 'night') {
+                    title.textContent = '海邊的夜晚：海水比陸地溫暖 ➔ 吹起「陸風」！';
+                    desc.innerHTML = '1️⃣ 夜晚陸地散熱快變冷，海面上較暖的空氣由<span class="text-blue-600 font-bold">藍</span>變<span class="text-red-600 font-bold">紅</span>上升 ➔ 2️⃣ 陸地上的<span class="text-blue-600 font-bold">藍色冷空氣</span>橫向吹向海洋補充 ➔ 3️⃣ 形成「陸風」！';
+                    windBadge.textContent = '💨 風向：由左向右吹（陸風 ➡️）';
+                } else {
+                    title.textContent = '加熱右邊：熱空氣上升，冷空氣從左邊吹過來補充！';
+                    desc.innerHTML = '1️⃣ 右邊空氣受熱膨脹，由<span class="text-blue-600 font-bold">藍</span>變<span class="text-red-600 font-bold">紅</span>並向上升 ➔ 2️⃣ 左邊的<span class="text-blue-600 font-bold">藍色冷空氣</span>橫向流向右邊填補空間 ➔ 3️⃣ 吹動風車轉動！';
+                    windBadge.textContent = '💨 風向：從冷區吹向熱區（左 ➔ 右）';
+                }
+                windBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-orange-50 text-orange-700 border border-orange-200 animate-pulse-soft';
+            }
+        }
+
+        // 更新溫度計數值與物理風速
+        function updatePhysicsAndThermometers() {
+            const maxHeatTemp = state.heatPower === 2 ? 46.0 : 34.0;
+            const targetLeft = state.heatTarget === 'left' ? maxHeatTemp : 20.0;
+            const targetRight = state.heatTarget === 'right' ? maxHeatTemp : 20.0;
+
+            // 平滑溫度變化
+            state.leftTemp += (targetLeft - state.leftTemp) * 0.025;
+            state.rightTemp += (targetRight - state.rightTemp) * 0.025;
+
+            // 計算溫差驅動的風速（溫差越大，風速越快）
+            const tempDiff = state.rightTemp - state.leftTemp; // 正值代表右邊熱（風從左向右吹 +）
+            const targetWind = Math.max(-1, Math.min(1, tempDiff / 22.0));
+            state.windVelocity += (targetWind - state.windVelocity) * 0.04;
+
+            // 更新風車旋轉角度
+            state.windmillAngle += state.windVelocity * 0.16;
+
+            // 更新 DOM 溫度計顯示
+            const lTempRound = Math.round(state.leftTemp);
+            const rTempRound = Math.round(state.rightTemp);
+
+            const elTempL = document.getElementById('tempTextLeft');
+            const elTempR = document.getElementById('tempTextRight');
+            elTempL.textContent = `${lTempRound}°C`;
+            elTempR.textContent = `${rTempRound}°C`;
+
+            // 溫度顏色與高度
+            const lRatio = Math.max(0, Math.min(1, (state.leftTemp - 15) / 35));
+            const rRatio = Math.max(0, Math.min(1, (state.rightTemp - 15) / 35));
+
+            document.getElementById('tempBarLeft').style.height = `${20 + lRatio * 80}%`;
+            document.getElementById('tempBarRight').style.height = `${20 + rRatio * 80}%`;
+
+            document.getElementById('tempBarLeft').style.backgroundColor = lTempRound > 28 ? '#EF4444' : '#3B82F6';
+            document.getElementById('tempBarRight').style.backgroundColor = rTempRound > 28 ? '#EF4444' : '#3B82F6';
+            elTempL.style.color = lTempRound > 28 ? '#DC2626' : '#2563EB';
+            elTempR.style.color = rTempRound > 28 ? '#DC2626' : '#2563EB';
+
+            // 更新氣壓標籤文字
+            const pLeft = document.getElementById('pressureLeft');
+            const pRight = document.getElementById('pressureRight');
+            if (state.leftTemp - state.rightTemp > 3) {
+                pLeft.textContent = '熱空氣上升（氣壓較低）';
+                pLeft.className = 'text-[11px] font-bold text-red-600';
+                pRight.textContent = '冷空氣下沉（氣壓較高）';
+                pRight.className = 'text-[11px] font-bold text-blue-600';
+            } else if (state.rightTemp - state.leftTemp > 3) {
+                pLeft.textContent = '冷空氣下沉（氣壓較高）';
+                pLeft.className = 'text-[11px] font-bold text-blue-600';
+                pRight.textContent = '熱空氣上升（氣壓較低）';
+                pRight.className = 'text-[11px] font-bold text-red-600';
+            } else {
+                pLeft.textContent = '冷熱平衡（氣壓相同）';
+                pLeft.className = 'text-[11px] font-bold text-slate-500';
+                pRight.textContent = '冷熱平衡（氣壓相同）';
+                pRight.className = 'text-[11px] font-bold text-slate-500';
+            }
+        }
+
+        // 繪製背景場景（實驗箱 或 海邊白天/夜晚）
+        function drawSceneBackground(w, h) {
+            const groundY = h * 0.80;
+
+            if (state.scenario === 'lab') {
+                // === 情境 1：透明玻璃對流實驗箱 ===
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, '#F8FAFC');
+                grad.addColorStop(1, '#E2E8F0');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                // 實驗桌桌面
+                ctx.fillStyle = '#CBD5E1';
+                ctx.fillRect(0, groundY, w, h - groundY);
+                ctx.fillStyle = '#94A3B8';
+                ctx.fillRect(0, groundY, w, 4);
+
+                // 透明實驗箱玻璃外框
+                const boxX = w * 0.05;
+                const boxY = h * 0.13;
+                const boxW = w * 0.90;
+                const boxH = groundY - boxY;
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.strokeStyle = '#64748B';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, 16);
+                ctx.fill();
+                ctx.stroke();
+
+                // 實驗箱內左右分區虛線提示
+                ctx.save();
+                ctx.setLineDash([6, 6]);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(w * 0.5, boxY + 12);
+                ctx.lineTo(w * 0.5, groundY - 12);
+                ctx.stroke();
+                ctx.restore();
+
+                // 繪製左右酒精燈（加熱器）
+                drawAlcoholLamp(w * 0.24, groundY, state.heatTarget === 'left', '區域 A 加熱器');
+                drawAlcoholLamp(w * 0.76, groundY, state.heatTarget === 'right', '區域 B 加熱器');
+
+            } else {
+                // === 情境 2 & 3：海邊自然場景（白天 / 夜晚） ===
+                const isDay = state.scenario === 'day';
+
+                // 天空漸層
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+                if (isDay) {
+                    skyGrad.addColorStop(0, '#BAE6FD');
+                    skyGrad.addColorStop(1, '#F0F9FF');
+                } else {
+                    skyGrad.addColorStop(0, '#0F172A');
+                    skyGrad.addColorStop(1, '#1E293B');
+                }
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, groundY);
+
+                // 太陽或月亮
+                if (isDay) {
+                    const sunX = w * 0.22;
+                    const sunY = h * 0.18;
+                    // 太陽光暈
+                    const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 65);
+                    glow.addColorStop(0, 'rgba(253, 224, 71, 0.9)');
+                    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 65, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 太陽本體
+                    ctx.fillStyle = '#FACC15';
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 夜晚月亮與星星
+                    const moonX = w * 0.22;
+                    const moonY = h * 0.18;
+                    ctx.fillStyle = '#FEF08A';
+                    ctx.beginPath();
+                    ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#0F172A';
+                    ctx.beginPath();
+                    ctx.arc(moonX + 8, moonY - 5, 17, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 小星星
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                    [[0.38, 0.14], [0.52, 0.19], [0.68, 0.13], [0.82, 0.21]].forEach(([sx, sy]) => {
+                        ctx.beginPath();
+                        ctx.arc(w * sx, h * sy, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                // 左半邊：陸地（沙灘/草地）
+                const landGrad = ctx.createLinearGradient(0, groundY, 0, h);
+                if (state.heatTarget === 'left') {
+                    // 受熱變暖的沙灘色
+                    landGrad.addColorStop(0, '#F59E0B');
+                    landGrad.addColorStop(1, '#B45309');
+                } else {
+                    // 涼爽的陸地色
+                    landGrad.addColorStop(0, '#64748B');
+                    landGrad.addColorStop(1, '#334155');
+                }
+                ctx.fillStyle = landGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, groundY - 8);
+                ctx.quadraticCurveTo(w * 0.35, groundY - 12, w * 0.52, groundY + 6);
+                ctx.lineTo(w * 0.52, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                ctx.fill();
+
+                // 右半邊：海洋（波浪）
+                const seaGrad = ctx.createLinearGradient(0, groundY, 0, h);
+                if (state.heatTarget === 'right') {
+                    // 夜晚相對溫暖的海水
+                    seaGrad.addColorStop(0, '#0284C7');
+                    seaGrad.addColorStop(1, '#0369A1');
+                } else {
+                    // 白天涼爽的海水
+                    seaGrad.addColorStop(0, '#38BDF8');
+                    seaGrad.addColorStop(1, '#0284C7');
+                }
+                ctx.fillStyle = seaGrad;
+                ctx.beginPath();
+                ctx.moveTo(w * 0.48, groundY + 2);
+                for (let x = w * 0.48; x <= w; x += 25) {
+                    const waveY = groundY + Math.sin(x * 0.04 + state.time * 3) * 3;
+                    ctx.lineTo(x, waveY);
+                }
+                ctx.lineTo(w, h);
+                ctx.lineTo(w * 0.48, h);
+                ctx.closePath();
+                ctx.fill();
+
+                // 陸地與海洋文字標示
+                ctx.font = 'bold 16px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(state.heatTarget === 'left' ? '🏖️ 陸地（受熱升溫快）' : '🏔️ 陸地（散熱變冷快）', w * 0.25, groundY + 34);
+                ctx.fillText(state.heatTarget === 'right' ? '🌊 海洋（海水保溫較暖）' : '🌊 海洋（海水升溫較慢）', w * 0.75, groundY + 34);
+
+                // 如果正在加熱，在地面或海面畫出向上輻射的熱波紋
+                if (state.heatTarget === 'left') {
+                    drawHeatWaves(w * 0.24, groundY - 10);
+                } else if (state.heatTarget === 'right') {
+                    drawHeatWaves(w * 0.76, groundY - 4);
+                }
+            }
+        }
+
+        // 繪製實驗箱酒精燈與火焰
+        function drawAlcoholLamp(x, groundY, isLit, label) {
+            // 燈座
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.roundRect(x - 28, groundY + 4, 56, 22, 6);
+            ctx.fill();
+
+            // 燈芯管
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillRect(x - 6, groundY - 4, 12, 8);
+
+            // 標籤
+            ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = isLit ? '#DC2626' : '#475569';
+            ctx.fillText(isLit ? `🔥 ${label} (加熱中)` : label, x, groundY + 42);
+
+            if (isLit) {
+                const scale = state.heatPower === 2 ? 1.25 : 0.85;
+                const flicker = Math.sin(state.time * 18) * 3;
+
+                // 紅色熱輻射光暈
+                const glow = ctx.createRadialGradient(x, groundY - 22, 4, x, groundY - 22, 65 * scale);
+                glow.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+                glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(x, groundY - 22, 65 * scale, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 外焰（橘紅色）
+                ctx.fillStyle = '#F97316';
+                ctx.beginPath();
+                ctx.moveTo(x - 13 * scale, groundY - 4);
+                ctx.quadraticCurveTo(x - 16 * scale, groundY - 24 * scale, x + flicker, groundY - 44 * scale);
+                ctx.quadraticCurveTo(x + 16 * scale, groundY - 24 * scale, x + 13 * scale, groundY - 4);
+                ctx.closePath();
+                ctx.fill();
+
+                // 內焰（亮黃色）
+                ctx.fillStyle = '#FDE047';
+                ctx.beginPath();
+                ctx.moveTo(x - 7 * scale, groundY - 4);
+                ctx.quadraticCurveTo(x - 8 * scale, groundY - 15 * scale, x + flicker * 0.5, groundY - 26 * scale);
+                ctx.quadraticCurveTo(x + 8 * scale, groundY - 15 * scale, x + 7 * scale, groundY - 4);
+                ctx.closePath();
+                ctx.fill();
+
+                drawHeatWaves(x, groundY - 45 * scale);
+            }
+        }
+
+        // 繪製上升的熱波浪線條
+        function drawHeatWaves(x, y) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            for (let i = -1; i <= 1; i++) {
+                const offsetX = x + i * 24;
+                ctx.beginPath();
+                for (let dy = 0; dy < 32; dy += 4) {
+                    const wx = offsetX + Math.sin(dy * 0.25 - state.time * 8 + i) * 4;
+                    const wy = y - dy;
+                    if (dy === 0) ctx.moveTo(wx, wy);
+                    else ctx.lineTo(wx, wy);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // 繪製中央的小風車（直觀展示風向與風速）
+        function drawWindmill(w, h) {
+            const baseX = w * 0.5;
+            const groundY = h * 0.80;
+            const hubY = groundY - 68;
+
+            // 風車塔柱
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(baseX - 7, groundY);
+            ctx.lineTo(baseX - 3, hubY);
+            ctx.lineTo(baseX + 3, hubY);
+            ctx.lineTo(baseX + 7, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            // 風車底座
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.roundRect(baseX - 16, groundY - 6, 32, 8, 3);
+            ctx.fill();
+
+            // 旋轉的 4 片風車葉片
+            ctx.save();
+            ctx.translate(baseX, hubY);
+            ctx.rotate(state.windmillAngle);
+
+            const bladeColors = ['#F59E0B', '#10B981', '#3B82F6', '#EC4899'];
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.fillStyle = bladeColors[i];
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-7, -34);
+                ctx.lineTo(7, -30);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 中心軸心
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#1E293B';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 風車下方風向小牌子
+            const windSpeed = Math.abs(state.windVelocity);
+            if (windSpeed > 0.12) {
+                const blowingLeft = state.windVelocity < 0;
+                const labelText = blowingLeft ? '⬅️ 風往左吹' : '風往右吹 ➡️';
+                ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+                const textW = ctx.measureText(labelText).width + 18;
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.beginPath();
+                ctx.roundRect(baseX - textW / 2, groundY + 8, textW, 24, 12);
+                ctx.fill();
+
+                ctx.fillStyle = '#FDE047';
+                ctx.textAlign = 'center';
+                ctx.fillText(labelText, baseX, groundY + 24);
+
+                // 產生隨風飄動的白色小風線（增強風感）
+                if (Math.random() < windSpeed * 0.35) {
+                    smokeParticles.push({
+                        x: blowingLeft ? w * 0.72 : w * 0.28,
+                        y: groundY - 25 - Math.random() * 55,
+                        vx: state.windVelocity * 5.5,
+                        life: 1.0
+                    });
+                }
+            }
+
+            // 更新並繪製飄動風線
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const sp = smokeParticles[i];
+                sp.x += sp.vx;
+                sp.life -= 0.025;
+                if (sp.life <= 0) {
+                    smokeParticles.splice(i, 1);
+                    continue;
+                }
+                ctx.strokeStyle = `rgba(255, 255, 255, ${sp.life * 0.7})`;
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(sp.x, sp.y);
+                ctx.lineTo(sp.x - sp.vx * 4, sp.y);
+                ctx.stroke();
+            }
+        }
+
+        // 繪製教學對流方向大箭頭（幫助小學生一眼看懂循環路徑）
+        function drawConvectionArrows(w, h) {
+            if (!state.showArrows || state.heatTarget === 'none') return;
+
+            const alpha = Math.min(0.85, Math.abs(state.windVelocity) * 1.1);
+            if (alpha < 0.1) return;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            const leftX = w * 0.22;
+            const rightX = w * 0.78;
+            const topY = h * 0.23;
+            const bottomY = h * 0.68;
+
+            if (state.heatTarget === 'left') {
+                // 左邊加熱：順時針熱對流循環
+                // 1. 左邊熱空氣上升（紅色箭頭）
+                drawBigArrow(leftX, bottomY - 15, leftX, topY + 25, '#EF4444', '熱空氣上升');
+                // 2. 頂部高空向右流（橘紫色箭頭）
+                drawBigArrow(leftX + 55, topY, rightX - 55, topY, '#A855F7', '高空擴散');
+                // 3. 右邊冷空氣下沉（藍色箭頭）
+                drawBigArrow(rightX, topY + 25, rightX, bottomY - 15, '#3B82F6', '冷空氣下沉');
+                // 4. 底部冷空氣向左補充（深藍色粗箭頭 -> 風！）
+                drawBigArrow(rightX - 55, bottomY, leftX + 55, bottomY, '#1D4ED8', '冷空氣補充（風）');
+            } else if (state.heatTarget === 'right') {
+                // 右邊加熱：逆時針熱對流循環
+                // 1. 右邊熱空氣上升（紅色箭頭）
+                drawBigArrow(rightX, bottomY - 15, rightX, topY + 25, '#EF4444', '熱空氣上升');
+                // 2. 頂部高空向左流
+                drawBigArrow(rightX - 55, topY, leftX + 55, topY, '#A855F7', '高空擴散');
+                // 3. 左邊冷空氣下沉（藍色箭頭）
+                drawBigArrow(leftX, topY + 25, leftX, bottomY - 15, '#3B82F6', '冷空氣下沉');
+                // 4. 底部冷空氣向右補充（深藍色粗箭頭 -> 風！）
+                drawBigArrow(leftX + 55, bottomY, rightX - 55, bottomY, '#1D4ED8', '冷空氣補充（風）');
+            }
+
+            ctx.restore();
+        }
+
+        // 繪製單支帶文字膠囊的清晰箭頭
+        function drawBigArrow(x1, y1, x2, y2, color, label) {
+            const headLen = 14;
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+
+            // 箭身
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // 箭頭三角形
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+
+            // 箭頭中間文字膠囊
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2;
+            ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+            const padW = ctx.measureText(label).width + 14;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(midX - padW / 2, midY - 11, padW, 22, 11);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.fillText(label, midX, midY + 4);
+        }
+
+        // 主動畫迴圈
+        function animate() {
+            const w = canvas.logicalWidth || canvas.width;
+            const h = canvas.logicalHeight || canvas.height;
+            state.time += 0.016;
+
+            // 清空畫布
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. 更新溫度與風速物理狀態
+            updatePhysicsAndThermometers();
+
+            // 2. 繪製背景（實驗箱或海邊場景）
+            drawSceneBackground(w, h);
+
+            // 3. 更新並繪製所有空氣粒子（冷藍 -> 溫紫 -> 熱紅 + 膨脹上升）
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update(w, h, 0.016);
+                particles[i].draw(ctx);
+            }
+
+            // 4. 繪製中央小風車與風線
+            drawWindmill(w, h);
+
+            // 5. 繪製教學氣流循環箭頭
+            drawConvectionArrows(w, h);
+
+            requestAnimationFrame(animate);
+        }
+
+        // 啟動應用程式
+        window.onload = function () {
+            initSimulation();
+            animate();
+            initQuizAndTeacherSettings();
+        };
+
+        /* ==========================================================================
+         * 課後互動評測 (10題由易到難) 與 Google Sheet 自動上傳系統
+         * ========================================================================== */
+
+        // 10 題由易到難選擇題庫（嚴格三階設計：1-3 基礎、4-7 應用、8-10 進階）
+        const QUIZ_QUESTIONS = [
+            // 【第一階：基礎觀察題 第 1～3 題】
+            {
+                id: 1,
+                level: '⭐ 基礎觀察題',
+                levelClass: 'bg-emerald-100 text-emerald-800',
+                question: '當地面上的空氣被太陽或酒精燈加熱後，空氣的體積和重量會發生什麼變化？',
+                options: [
+                    '體積縮小、變重，並向下沉',
+                    '體積膨脹、變輕，並向上升',
+                    '體積和重量都不會改變，停在原地',
+                    '體積變小、變輕，並往左右兩邊沉下去'
+                ],
+                correctIndex: 1,
+                explanation: '空氣具有「熱脹冷縮」的特性！空氣受熱後體積會膨脹變大、密度變小（變輕），因此會像熱氣球一樣往上升。'
+            },
+            {
+                id: 2,
+                level: '⭐ 基礎觀察題',
+                levelClass: 'bg-emerald-100 text-emerald-800',
+                question: '在實驗室的顏色圖例中，藍色的「冷空氣」因為比較重，通常會往哪個方向移動？',
+                options: [
+                    '一直往高空飛上去',
+                    '向下沉到靠近地面的地方',
+                    '完全靜止不動',
+                    '直接變成紅色的熱空氣飛走'
+                ],
+                correctIndex: 1,
+                explanation: '冷空氣受冷收縮、密度較大（比較重），因此會向下沉降到靠近地面或桌面的位置。'
+            },
+            {
+                id: 3,
+                level: '⭐ 基礎觀察題',
+                levelClass: 'bg-emerald-100 text-emerald-800',
+                question: '大自然中我們感受到的「風」，主要是由空氣怎樣運動所形成的？',
+                options: [
+                    '空氣垂直往高空飛上去',
+                    '空氣在地面附近的水平流動',
+                    '空氣變成水蒸氣消失不見',
+                    '太陽公公直接吹出來的氣體'
+                ],
+                correctIndex: 1,
+                explanation: '風就是「空氣的水平流動」。當一個地方熱空氣上升後，旁邊的冷空氣橫向水平流過來補充，就形成了我們感覺到的風！'
+            },
+
+            // 【第二階：實驗與生活應用題 第 4～7 題】
+            {
+                id: 4,
+                level: '⭐⭐ 實驗與生活應用題',
+                levelClass: 'bg-amber-100 text-amber-800',
+                question: '在「對流實驗箱」中，如果我們只點燃「左邊」的酒精燈加熱，箱子底部中間的小風車會被風往哪邊吹？',
+                options: [
+                    '由右向左吹（吹向加熱的左邊）',
+                    '由左向右吹（吹向沒加熱的右邊）',
+                    '風車不會轉動',
+                    '風車會上下跳動'
+                ],
+                correctIndex: 0,
+                explanation: '左邊空氣受熱上升後，右邊較冷的空氣會從底部「由右向左」流過去填補空間，所以風會由右向左吹動小風車！'
+            },
+            {
+                id: 5,
+                level: '⭐⭐ 實驗與生活應用題',
+                levelClass: 'bg-amber-100 text-amber-800',
+                question: '在實驗中，當我們把加熱器的火力從「小火」調成「大火」，讓左右兩邊的溫度相差更大時，風速會有什麼變化？',
+                options: [
+                    '風速會變慢，風車轉得更慢',
+                    '風速完全不會改變',
+                    '風速會變快，風車轉得更快',
+                    '風向會立刻顛倒過來'
+                ],
+                correctIndex: 2,
+                explanation: '兩地之間的「溫差」越大，熱空氣上升與冷空氣補充的速度就越快，因此產生的風速也會越強！'
+            },
+            {
+                id: 6,
+                level: '⭐⭐ 實驗與生活應用題',
+                levelClass: 'bg-amber-100 text-amber-800',
+                question: '晴朗的「白天」去海邊玩時，常會吹起涼爽的「海風」（風從海洋吹向陸地），這是什麼原因？',
+                options: [
+                    '海水吸熱比陸地快，海面空氣上升',
+                    '陸地（沙石）吸熱比海水快，陸地熱空氣上升，海面冷空氣吹向陸地補充',
+                    '海浪拍打沙灘把空氣推出來',
+                    '白天海面上沒有空氣'
+                ],
+                correctIndex: 1,
+                explanation: '白天太陽照射下，陸地升溫比海水快，陸地上方的熱空氣膨脹上升，海面上較涼爽的冷空氣便橫向吹向陸地補充，形成「海風」。'
+            },
+            {
+                id: 7,
+                level: '⭐⭐ 實驗與生活應用題',
+                levelClass: 'bg-amber-100 text-amber-800',
+                question: '到了「夜晚」，海邊的風向常常會反過來，變成從陸地吹向海洋的「陸風」，原因是什麼？',
+                options: [
+                    '夜晚陸地散熱快變冷，海水保溫較暖，海面暖空氣上升，陸地冷空氣吹向海洋',
+                    '夜晚月亮把海水吸起來了',
+                    '夜晚陸地依然比海水熱很多',
+                    '魚群在海裡游動帶動了風'
+                ],
+                correctIndex: 0,
+                explanation: '陸地吸熱快、散熱也快！夜晚沒有太陽後，陸地很快就變冷，而海水保溫效果好、溫度較高，海面暖空氣上升，陸地冷空氣便吹向海洋形成「陸風」。'
+            },
+
+            // 【第三階：進階原理與綜合推理題 第 8～10 題】
+            {
+                id: 8,
+                level: '⭐⭐⭐ 進階原理與推理題',
+                levelClass: 'bg-purple-100 text-purple-800',
+                question: '從「氣壓」的角度來解釋風的形成，下列哪一個說法是正確的？',
+                options: [
+                    '熱空氣上升使地面形成低氣壓，冷空氣下沉形成高氣壓，風從高氣壓吹向低氣壓',
+                    '熱空氣上升使地面形成高氣壓，風從低氣壓吹向高氣壓',
+                    '冷空氣下沉會讓地面變成低氣壓',
+                    '氣壓高低和風的方向完全沒有關係'
+                ],
+                correctIndex: 0,
+                explanation: '熱空氣上升離開地面，讓地面空氣變稀薄（氣壓較低）；冷空氣下沉聚集在地面（氣壓較高）。空氣會從「高氣壓（冷區）」流向「低氣壓（熱區）」！'
+            },
+            {
+                id: 9,
+                level: '⭐⭐⭐ 進階原理與推理題',
+                levelClass: 'bg-purple-100 text-purple-800',
+                question: '假設在密閉的實驗室中，左邊和右邊的空氣溫度「完全相同」（都是 20°C），這時會發生什麼現象？',
+                options: [
+                    '會吹起非常強烈的龍捲風',
+                    '空氣沒有冷熱差異與上下對流，因此不會產生風',
+                    '風會一直從左邊吹向右邊',
+                    '所有空氣都會一起飛到天花板'
+                ],
+                correctIndex: 1,
+                explanation: '風形成的根本動力是「各地受熱不均勻（有溫差）」。如果左右溫度完全一樣，就不會有熱空氣上升和冷空氣補充，也就沒有風。'
+            },
+            {
+                id: 10,
+                level: '⭐⭐⭐ 進階原理與推理題',
+                levelClass: 'bg-purple-100 text-purple-800',
+                question: '觀察實驗箱中完整的「熱對流循環」，受熱上升到頂部的紅色熱空氣，接下來會發生什麼變化？',
+                options: [
+                    '永遠停在頂部不會再動',
+                    '直接穿過玻璃箱消失不見',
+                    '向另一側擴散並逐漸冷卻變重下沉，再從底部流回加熱區形成循環',
+                    '在頂部變成水滴落下來'
+                ],
+                correctIndex: 2,
+                explanation: '熱空氣上升到高空後會向較冷的一側擴散，過程中逐漸散熱冷卻（由紅變紫再變藍），變重後下沉，最後沿地面流回加熱區補充，完成「熱對流循環」！'
+            }
+        ];
+
+        // 測驗狀態管理
+        const quizState = {
+            studentClass: '',
+            studentSeat: '',
+            currentIndex: 0,
+            userAnswers: new Array(10).fill(null), // 儲存每題選擇的 index (0~3)
+            gasUrl: ''
+        };
+
+        // 初始化測驗與教師設定（讀取網址參數 ?api= 或 localStorage）
+        function initQuizAndTeacherSettings() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const apiFromUrl = urlParams.get('api');
+            const savedGasUrl = localStorage.getItem('windLabGasUrl') || '';
+
+            if (apiFromUrl && apiFromUrl.startsWith('http')) {
+                quizState.gasUrl = apiFromUrl.trim();
+                localStorage.setItem('windLabGasUrl', quizState.gasUrl);
+            } else if (savedGasUrl) {
+                quizState.gasUrl = savedGasUrl;
+            }
+
+            document.getElementById('gasUrlInput').value = quizState.gasUrl;
+            updateApiConnectionBadges();
+        }
+
+        // 更新頂部狀態燈與測驗登入頁的連線狀態提示
+        function updateApiConnectionBadges() {
+            const dot = document.getElementById('apiStatusDot');
+            const badge = document.getElementById('loginApiBadge');
+            if (quizState.gasUrl) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow';
+                badge.className = 'mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                badge.innerHTML = '<span>✅ 已連線至教師雲端試算表（交卷後自動上傳成績）</span>';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-300';
+                badge.className = 'mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+                badge.innerHTML = '<span>⚠️ 尚未連結教師 Google Sheet（目前為本地練習模式）</span>';
+            }
+        }
+
+        // 頂部分頁切換：「互動實驗室」 vs 「課後小測驗」
+        function switchTab(tabName) {
+            const labSec = document.getElementById('labSection');
+            const quizSec = document.getElementById('quizSection');
+            const btnLab = document.getElementById('tabBtnLab');
+            const btnQuiz = document.getElementById('tabBtnQuiz');
+
+            if (tabName === 'lab') {
+                labSec.classList.remove('hidden');
+                quizSec.classList.add('hidden');
+                btnLab.className = 'btn-touch px-3 py-1.5 rounded-lg bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm flex items-center gap-1.5';
+                btnQuiz.className = 'btn-touch px-3 py-1.5 rounded-lg text-white hover:bg-white/15 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition';
+                resizeCanvas();
+            } else {
+                labSec.classList.add('hidden');
+                quizSec.classList.remove('hidden');
+                btnQuiz.className = 'btn-touch px-3 py-1.5 rounded-lg bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-sm flex items-center gap-1.5';
+                btnLab.className = 'btn-touch px-3 py-1.5 rounded-lg text-white hover:bg-white/15 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition';
+            }
+        }
+
+        // 學生輸入班級與學號後開始測驗
+        function startQuiz(e) {
+            e.preventDefault();
+            const cVal = document.getElementById('inputClass').value.trim();
+            const sVal = document.getElementById('inputSeat').value.trim();
+            const errBox = document.getElementById('loginErrorMsg');
+
+            if (!cVal || !sVal) {
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+
+            quizState.studentClass = cVal;
+            quizState.studentSeat = sVal;
+            quizState.currentIndex = 0;
+            quizState.userAnswers = new Array(10).fill(null);
+
+            document.getElementById('displayClass').textContent = cVal;
+            document.getElementById('displaySeat').textContent = sVal;
+
+            document.getElementById('quizLoginCard').classList.add('hidden');
+            document.getElementById('quizResultCard').classList.add('hidden');
+            document.getElementById('quizPlayCard').classList.remove('hidden');
+
+            renderQuestionNav();
+            renderCurrentQuestion();
+        }
+
+        // 渲染上方 1~10 題號導覽膠囊
+        function renderQuestionNav() {
+            const nav = document.getElementById('questionNavPills');
+            nav.innerHTML = '';
+            let answeredCount = 0;
+
+            QUIZ_QUESTIONS.forEach((q, idx) => {
+                const isAnswered = quizState.userAnswers[idx] !== null;
+                if (isAnswered) answeredCount++;
+                const isCurrent = idx === quizState.currentIndex;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = idx + 1;
+                btn.onclick = () => {
+                    quizState.currentIndex = idx;
+                    renderQuestionNav();
+                    renderCurrentQuestion();
+                };
+
+                let baseClass = 'py-1.5 rounded-lg font-black text-xs sm:text-sm transition border-2 ';
+                if (isCurrent) {
+                    baseClass += 'border-indigo-600 bg-indigo-600 text-white shadow-sm scale-105';
+                } else if (isAnswered) {
+                    baseClass += 'border-emerald-400 bg-emerald-50 text-emerald-800';
+                } else {
+                    baseClass += 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100';
+                }
+                btn.className = baseClass;
+                nav.appendChild(btn);
+            });
+
+            document.getElementById('answeredCountText').textContent = answeredCount;
+        }
+
+        // 渲染當前題目與四個選項
+        function renderCurrentQuestion() {
+            const idx = quizState.currentIndex;
+            const q = QUIZ_QUESTIONS[idx];
+            const labels = ['A', 'B', 'C', 'D'];
+
+            document.getElementById('qNumberBadge').textContent = `第 ${idx + 1} 題 / 共 10 題`;
+            const diffBadge = document.getElementById('qDifficultyBadge');
+            diffBadge.textContent = q.level;
+            diffBadge.className = `text-xs font-bold px-3 py-1 rounded-full ${q.levelClass}`;
+
+            document.getElementById('qTitleText').textContent = q.question;
+
+            const optContainer = document.getElementById('qOptionsContainer');
+            optContainer.innerHTML = '';
+
+            q.options.forEach((optText, optIdx) => {
+                const isSelected = quizState.userAnswers[idx] === optIdx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectOption(optIdx);
+
+                btn.className = isSelected
+                    ? 'btn-touch w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50/90 text-indigo-950 font-bold flex items-center gap-3 shadow-sm'
+                    : 'btn-touch w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center gap-3 transition';
+
+                const circleClass = isSelected
+                    ? 'w-8 h-8 rounded-xl bg-indigo-600 text-white font-black flex items-center justify-center shrink-0 text-sm'
+                    : 'w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-black flex items-center justify-center shrink-0 text-sm';
+
+                btn.innerHTML = `
+                    <span class="${circleClass}">${labels[optIdx]}</span>
+                    <span class="text-sm sm:text-base leading-snug">${optText}</span>
+                `;
+                optContainer.appendChild(btn);
+            });
+
+            // 更新上一題 / 下一題 / 交卷按鈕狀態
+            document.getElementById('btnPrevQ').disabled = (idx === 0);
+            const btnNext = document.getElementById('btnNextQ');
+            const btnSubmit = document.getElementById('btnSubmitQuiz');
+
+            if (idx === QUIZ_QUESTIONS.length - 1) {
+                btnNext.classList.add('hidden');
+                btnSubmit.classList.remove('hidden');
+            } else {
+                btnNext.classList.remove('hidden');
+                // 若全部 10 題都已作答，在任何一題也顯示交卷按鈕方便提交
+                const allDone = quizState.userAnswers.every(a => a !== null);
+                btnSubmit.classList.toggle('hidden', !allDone);
+            }
+        }
+
+        // 選擇答案
+        function selectOption(optIdx) {
+            quizState.userAnswers[quizState.currentIndex] = optIdx;
+            document.getElementById('quizWarningBox').classList.add('hidden');
+            renderQuestionNav();
+            renderCurrentQuestion();
+        }
+
+        function prevQuestion() {
+            if (quizState.currentIndex > 0) {
+                quizState.currentIndex--;
+                renderQuestionNav();
+                renderCurrentQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            if (quizState.currentIndex < QUIZ_QUESTIONS.length - 1) {
+                quizState.currentIndex++;
+                renderQuestionNav();
+                renderCurrentQuestion();
+            }
+        }
+
+        function jumpToFirstUnanswered() {
+            const firstEmpty = quizState.userAnswers.findIndex(a => a === null);
+            if (firstEmpty !== -1) {
+                quizState.currentIndex = firstEmpty;
+                document.getElementById('quizWarningBox').classList.add('hidden');
+                renderQuestionNav();
+                renderCurrentQuestion();
+            }
+        }
+
+        // 交卷、批改並上傳至 Google Sheet
+        async function submitQuiz() {
+            const unansweredCount = quizState.userAnswers.filter(a => a === null).length;
+            if (unansweredCount > 0) {
+                const warnBox = document.getElementById('quizWarningBox');
+                document.getElementById('quizWarningText').textContent = `你還有 ${unansweredCount} 題尚未作答喔！請完成所有題目再交卷。`;
+                warnBox.classList.remove('hidden');
+                return;
+            }
+
+            // 計算成績與逐題對錯紀錄
+            const labels = ['A', 'B', 'C', 'D'];
+            let correctCount = 0;
+            const answersSummary = [];
+
+            QUIZ_QUESTIONS.forEach((q, idx) => {
+                const userPick = quizState.userAnswers[idx];
+                const isCorrect = (userPick === q.correctIndex);
+                if (isCorrect) correctCount++;
+                answersSummary.push(`${labels[userPick]}(${isCorrect ? 'O' : 'X'})`);
+            });
+
+            const totalScore = correctCount * 10;
+
+            // 切換至成績單畫面
+            document.getElementById('quizPlayCard').classList.add('hidden');
+            document.getElementById('quizResultCard').classList.remove('hidden');
+
+            document.getElementById('resClass').textContent = quizState.studentClass;
+            document.getElementById('resSeat').textContent = quizState.studentSeat;
+            document.getElementById('resScore').textContent = totalScore;
+
+            // 鼓勵評語與獎盃
+            const trophy = document.getElementById('resultTrophy');
+            const comment = document.getElementById('resComment');
+            if (totalScore === 100) {
+                trophy.textContent = '🏆';
+                comment.textContent = '滿分 100 分！你是超級小小氣象學家！';
+            } else if (totalScore >= 80) {
+                trophy.textContent = '🌟';
+                comment.textContent = '表現非常優秀！你已經掌握了風形成的主要原理！';
+            } else if (totalScore >= 60) {
+                trophy.textContent = '👍';
+                comment.textContent = '不錯喔！看看下方的逐題解析，把錯的觀念弄懂會更棒！';
+            } else {
+                trophy.textContent = '💪';
+                comment.textContent = '加油！建議先看下方解析，再回到「互動實驗室」動手操作觀察一次喔！';
+            }
+
+            // 渲染逐題解析檢討
+            renderReviewList();
+
+            // 傳送資料到 Google Sheet
+            await uploadScoreToGoogleSheet({
+                studentClass: quizState.studentClass,
+                studentSeat: quizState.studentSeat,
+                score: totalScore,
+                correctCount: correctCount,
+                answersSummary: answersSummary
+            });
+        }
+
+        // 上傳成績至 Google Apps Script
+        async function uploadScoreToGoogleSheet(payload) {
+            const statusBox = document.getElementById('uploadStatusBox');
+            const statusText = document.getElementById('uploadStatusText');
+
+            if (!quizState.gasUrl) {
+                statusBox.className = 'mt-5 max-w-xl mx-auto p-3.5 rounded-2xl border text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-2 bg-amber-50 border-amber-200 text-amber-800';
+                statusText.textContent = '⚠️ 尚未連結老師的 Google Sheet（本地練習模式），你可以點擊下方「下載成績單 (CSV)」保存紀錄。';
+                return;
+            }
+
+            statusBox.className = 'mt-5 max-w-xl mx-auto p-3.5 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 bg-sky-50 border-sky-200 text-sky-800';
+            statusText.textContent = '⏳ 正在將你的成績傳送至老師的 Google Sheet，請稍候...';
+
+            try {
+                // 使用 no-cors + text/plain 確保跨網域穩定寫入 Google Apps Script
+                await fetch(quizState.gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                statusBox.className = 'mt-5 max-w-xl mx-auto p-3.5 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 bg-emerald-50 border-emerald-200 text-emerald-800';
+                statusText.textContent = '✅ 成績已成功上傳至老師的 Google Sheet！老師已經可以查看你的分數囉！';
+            } catch (err) {
+                statusBox.className = 'mt-5 max-w-xl mx-auto p-3.5 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 bg-red-50 border-red-200 text-red-800';
+                statusText.textContent = '❌ 網路連線異常，自動上傳失敗。請點擊下方「下載成績單 (CSV)」交給老師。';
+            }
+        }
+
+        // 渲染逐題檢討與科學解說
+        function renderReviewList() {
+            const container = document.getElementById('reviewListContainer');
+            container.innerHTML = '';
+            const labels = ['A', 'B', 'C', 'D'];
+
+            QUIZ_QUESTIONS.forEach((q, idx) => {
+                const userPick = quizState.userAnswers[idx];
+                const isCorrect = (userPick === q.correctIndex);
+
+                const card = document.createElement('div');
+                card.className = isCorrect
+                    ? 'p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40'
+                    : 'p-4 rounded-2xl border-2 border-red-200 bg-red-50/40';
+
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <span class="font-black text-sm ${isCorrect ? 'text-emerald-700' : 'text-red-700'}">
+                            ${isCorrect ? '✅ 答對了 (+10分)' : '❌ 答錯了 (0分)'} ｜ 第 ${idx + 1} 題
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${q.levelClass}">${q.level}</span>
+                    </div>
+                    <p class="font-bold text-slate-800 text-sm sm:text-base mb-2">${q.question}</p>
+                    <div class="text-xs sm:text-sm space-y-1 mb-2.5">
+                        <div class="${isCorrect ? 'text-emerald-800 font-bold' : 'text-red-700 font-bold'}">
+                            你的選擇：(${labels[userPick]}) ${q.options[userPick]}
+                        </div>
+                        ${!isCorrect ? `<div class="text-emerald-800 font-bold">正確答案：(${labels[q.correctIndex]}) ${q.options[q.correctIndex]}</div>` : ''}
+                    </div>
+                    <div class="bg-white/90 p-3 rounded-xl border border-slate-200/80 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        <span class="font-black text-indigo-700">💡 科學小解析：</span>${q.explanation}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 備用功能：下載本地 CSV 成績單
+        function downloadCSVResult() {
+            const labels = ['A', 'B', 'C', 'D'];
+            let correctCount = 0;
+            const detailCols = QUIZ_QUESTIONS.map((q, idx) => {
+                const u = quizState.userAnswers[idx];
+                const ok = u === q.correctIndex;
+                if (ok) correctCount++;
+                return `${labels[u]}(${ok ? 'O' : 'X'})`;
+            });
+            const score = correctCount * 10;
+            const nowStr = new Date().toLocaleString('zh-TW');
+
+            const csvHeader = '提交時間,班級,學號,總分,答對題數,Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9,Q10\n';
+            const csvRow = `"${nowStr}","${quizState.studentClass}","${quizState.studentSeat}",${score},"${correctCount}/10",${detailCols.join(',')}\n`;
+            const blob = new Blob(['\uFEFF' + csvHeader + csvRow], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `風的形成測驗成績_${quizState.studentClass}_${quizState.studentSeat}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 重新測驗
+        function retryQuiz() {
+            quizState.currentIndex = 0;
+            quizState.userAnswers = new Array(10).fill(null);
+            document.getElementById('quizResultCard').classList.add('hidden');
+            document.getElementById('quizPlayCard').classList.remove('hidden');
+            renderQuestionNav();
+            renderCurrentQuestion();
+        }
+
+        /* ==========================================================================
+         * 教師設定彈窗控制邏輯
+         * ========================================================================== */
+        function openTeacherModal() {
+            document.getElementById('gasUrlInput').value = quizState.gasUrl;
+            document.getElementById('teacherModalToast').classList.add('hidden');
+            document.getElementById('teacherModal').classList.remove('hidden');
+        }
+
+        function closeTeacherModal() {
+            document.getElementById('teacherModal').classList.add('hidden');
+        }
+
+        function showTeacherToast(msg) {
+            const toast = document.getElementById('teacherModalToast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+        }
+
+        function saveGasUrl() {
+            const val = document.getElementById('gasUrlInput').value.trim();
+            if (val && !val.startsWith('https://script.google.com/')) {
+                showTeacherToast('⚠️ 請確認網址是否為 https://script.google.com/ 開頭的網頁應用程式網址喔！');
+                return;
+            }
+            quizState.gasUrl = val;
+            localStorage.setItem('windLabGasUrl', val);
+            updateApiConnectionBadges();
+            showTeacherToast(val ? '✅ 已成功儲存 Google Sheet 接收網址！' : 'ℹ️ 已清空網址設定。');
+        }
+
+        function clearGasUrl() {
+            document.getElementById('gasUrlInput').value = '';
+            quizState.gasUrl = '';
+            localStorage.removeItem('windLabGasUrl');
+            updateApiConnectionBadges();
+            showTeacherToast('🗑️ 已清除雲端連結設定。');
+        }
+
+        function copyGasCode() {
+            const codeArea = document.getElementById('gasCodeBlock');
+            codeArea.select();
+            document.execCommand('copy');
+            showTeacherToast('📋 已複製 Google Apps Script 程式碼！請貼到 Google 試算表的 Apps Script 中。');
+        }
+
+        function copyShareLink() {
+            const val = document.getElementById('gasUrlInput').value.trim();
+            if (!val) {
+                showTeacherToast('⚠️ 請先在上方貼上你的 Google Apps Script 網址並儲存喔！');
+                return;
+            }
+            saveGasUrl();
+            const baseUrl = window.location.href.split('?')[0];
+            const shareUrl = `${baseUrl}?api=${encodeURIComponent(val)}`;
+
+            const tempInput = document.createElement('input');
+            tempInput.value = shareUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showTeacherToast('🔗 已複製「學生專用網址」！學生打開此網址做完測驗就會自動上傳成績到你的試算表。');
+        }
+    </script>
+</body>
+</html>
